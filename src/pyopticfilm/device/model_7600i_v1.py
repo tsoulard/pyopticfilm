@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""OpticFilm 7600i v1 (GL843): SilverFast job sequences from USB captures (see docs/opticfilm-7600i-v1.md)."""
+"""OpticFilm 7600i v1 (GL843): jobs from tables decoded from SilverFast's recorded jobs."""
 
 from __future__ import annotations
 
@@ -113,6 +113,18 @@ class Model7600iV1:
 
     def replay_data(self) -> dict:
         return _load_data()
+
+    def recorded_job(self, mode: str, dpi: int) -> dict:
+        """Return SilverFast's recorded job for ``mode`` and ``dpi``.
+
+        Scans build their jobs from :mod:`pyopticfilm.device.tables_7600i_v1`; the recordings
+        remain the reference and the source of SilverFast's calibration results.
+        """
+        key = f"{'infrared' if mode == 'infrared' else 'color'}_{dpi}"
+        profiles = self.replay_data()["profiles"]
+        if key not in profiles:
+            raise ValueError(f"{self.model} has no recorded {mode} job at {dpi} dpi")
+        return copy.deepcopy(profiles[key])
 
     def replay_profile(self, mode: str, dpi: int) -> dict:
         """A copy of the vendor job for ``mode`` ("color" / "infrared") at ``dpi``; infrared at 7200 dpi

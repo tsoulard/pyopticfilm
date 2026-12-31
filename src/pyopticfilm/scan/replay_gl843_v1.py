@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Replay a recorded OpticFilm 7600i v1 job (``control`` / ``write`` / ``read`` / ``delay`` ops).
+"""Run an OpticFilm 7600i v1 job (``control`` / ``write`` / ``read`` / ``delay`` ops).
 
-Recorded poll counts are replaced by live waits: write acknowledge, bulk completion, motor idle
-before a start, FEEDFSH after the job's own move, BUFEMPTY before image reads.
+Jobs may be built from :mod:`pyopticfilm.scan.job_gl843_v1` or replayed from the recorded profiles.
+Poll counts are replaced by live waits: write acknowledge, bulk completion, motor idle before a
+start, FEEDFSH after the job's own move, BUFEMPTY before image reads.
 """
 
 from __future__ import annotations
@@ -207,6 +208,12 @@ def _shading_blocks(words: np.ndarray) -> bytes:
     blocks = np.zeros((n, 256), "<u2")
     blocks[:, :252] = np.concatenate([words, np.zeros((n * 42 - len(words), 6), "<u2")]).reshape(n, 252)
     return blocks.tobytes()
+
+
+# Public names used by the table-driven job builder. Keep the original private names as
+# aliases for the recorded-profile helpers above.
+widen_words = _widen_words
+shading_blocks = _shading_blocks
 
 
 def widened_shading(table: bytes, extra: int, white: bytes, pixels: int) -> bytes:
@@ -502,8 +509,6 @@ def run_profile(profile: dict, usb, hooks: ReplayHooks | None = None, *, calibra
             wait(r, lambda: raw(op), lambda s: bool(s & 1), "waiting for write acknowledge", 0.005)
         elif op["value"] == 0x8E and op["index"] == 0x18:
             wait(r, lambda: raw(op), lambda s: not s & 0x0C, "waiting for bulk completion", 0.02)
-        elif op.get("waitMotorIdle"):
-            poll(op, r, MOTORENB, 0, "waiting for the previous move")
         elif op["value"] == 0x84 and op.get("register") == STATUS:
             expected = op["expected"][0]
             scanning = regs.get(1, 0) & 1
@@ -562,7 +567,7 @@ def run_profile(profile: dict, usb, hooks: ReplayHooks | None = None, *, calibra
                 h.frame_done(i, result.frames[i])
 
     try:
-        for op in collapse_recorded_waits(profile["ops"]):
+        for op in profile["ops"]:
             h.check()
             if op["kind"] == "delay":
                 if not op.get("timedStop"):

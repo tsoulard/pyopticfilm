@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **`tools/decode_7600i_v1_jobs.py`** decodes the recorded OpticFilm 7600i V1 jobs into the register and motor tables used by the driver and reports which values are explained by formulas.
+
+### Changed
+
+- **GL842/GL843 register framing is shared, and OpticFilm 7600i V1 scans use table-built jobs.** `Gl843UsbProtocol` now provides the older `0x83`/`0x84` register reads and optional write acknowledgements; the 7600i V1 session builds its jobs from `device/tables_7600i_v1.py` through `scan/job_gl843_v1.py`. The recorded jobs remain the reference for calibration and compatibility checks. Hardware validation is still required for the transformed defaults.
+
 ### Fixed
 
 - **Colour registration at 720 and 1440 dpi on the other GL128 models** (8200i SE, 8100 V2, 135i, 135) ([#224](https://github.com/jboneng/pyopticfilm/issues/224)). They round the sensor line distance to whole rows in the same way the 8300i SE did before 1.4.1: 2.4 / 4.8 rows at 720 dpi and 4.8 / 9.6 at 1440 dpi. The remainder is now interpolated on every GL128 model, which should take out a colour fringe of about half a row on horizontal edges at 720 dpi. The 135i and 135 have no 1440 dpi, so only 720 dpi changes there. Scan registers, image size and the other resolutions are unchanged. On an 8200i SE, one 720 dpi buffer assembled both ways went from R-G -0.42 and B-G -0.58 rows to -0.08 and -0.01, the level of a 900 dpi scan of the same frame. At 1440 dpi the error stays at about 0.1 rows and only changes sign (R-G +0.06 to -0.06, B-G -0.08 to +0.08), as on the 8300i SE. Not run on an 8100 V2, a 135i or a 135.

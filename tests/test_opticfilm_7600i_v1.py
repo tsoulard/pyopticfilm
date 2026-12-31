@@ -131,8 +131,7 @@ def test_infrared_shading_matches_silverfast():
 @pytest.mark.parametrize(("mode", "dpi"), JOBS)
 def test_replay_is_exactly_the_vendor_traffic(mode, dpi):
     profile = MODEL_7600I_V1.replay_profile(mode, dpi)
-    ops = collapse_recorded_waits(profile["ops"])
-    transport = CapturePlaybackTransport(ops)
+    transport = CapturePlaybackTransport(profile["ops"])
     clock = Clock()
     result = run_profile(profile, Gl843V1Usb(transport), ReplayHooks(sleep=clock.sleep, now=clock.now))
     assert transport.finished
